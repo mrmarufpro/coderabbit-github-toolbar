@@ -36,22 +36,14 @@
     "svg.octicon-copilot",
   ].join(",");
 
-  // Only real comment composers — never the global navbar Copilot button.
+  // Every textarea is a candidate. The global navbar has no textarea, so anchoring
+  // here keeps the navbar Copilot button untouched without name guessing.
   function findCommentTextareas() {
-    return [...document.querySelectorAll("textarea")].filter((textarea) => {
-      const name = (textarea.getAttribute("name") || "").toLowerCase();
-      const cls = (textarea.className || "").toLowerCase();
-      const placeholder = (textarea.getAttribute("placeholder") || "").toLowerCase();
-      return (
-        name.includes("comment") ||
-        name.includes("body") ||
-        cls.includes("comment") ||
-        placeholder.includes("comment")
-      );
-    });
+    return [...document.querySelectorAll("textarea")];
   }
 
   // Lowest ancestor of the textarea that also holds the toolbar / Copilot button.
+  // Returns null when the textarea has no editor toolbar (e.g. plain inputs).
   function getComposer(textarea) {
     let node = textarea.parentElement;
     for (let depth = 0; depth < 8 && node; depth++) {
@@ -64,7 +56,7 @@
       }
       node = node.parentElement;
     }
-    return textarea.closest("form") || textarea.parentElement;
+    return null;
   }
 
   // Formatting buttons inside a toolbar, excluding the Write/Preview tabs and our own button.
