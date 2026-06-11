@@ -4,6 +4,8 @@ A tiny Chrome extension that adds a 🐰 button to the GitHub PR / issue comment
 toolbar — right beside the Copilot button — so you can mention `@coderabbitai`
 and fire its common commands without typing.
 
+![CodeRabbit button beside Copilot in the GitHub comment toolbar, with the command dropdown open](assets/screenshot.png)
+
 ## What it does
 
 - Injects a CodeRabbit button into every GitHub comment toolbar (classic
