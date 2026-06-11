@@ -1,0 +1,109 @@
+/* Cloned-class buttons inherit GitHub's box, centering, and muted icon color.
+   We only ensure the glyph renders crisply. */
+.crm-btn {
+  cursor: pointer;
+}
+
+.crm-btn svg {
+  display: block;
+}
+
+/* Fallback box used only when no GitHub button class was available to clone. */
+.crm-btn-fallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: #59636e;
+  border-radius: 6px;
+  line-height: 0;
+  vertical-align: middle;
+}
+
+.crm-btn-fallback:hover {
+  background: rgba(0, 0, 0, 0.06);
+  color: #1f2328;
+}
+
+.crm-menu {
+  position: fixed;
+  z-index: 2147483647;
+  min-width: 260px;
+  max-height: 70vh;
+  overflow-y: auto;
+  display: none;
+  padding: 6px;
+  background: #ffffff;
+  color: #1f2328;
+  border: 1px solid #d0d7de;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(140, 149, 159, 0.2);
+  font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+}
+
+.crm-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.crm-menu-item:hover,
+.crm-menu-item:focus-visible {
+  background: #f3f4f6;
+  outline: none;
+}
+
+.crm-title {
+  font-weight: 500;
+}
+
+.crm-cmd {
+  font: 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: #6e7781;
+  background: #f6f8fa;
+  padding: 1px 6px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+
+@media (prefers-color-scheme: dark) {
+  .crm-btn-fallback {
+    color: #9198a1;
+  }
+
+  .crm-btn-fallback:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: #e6edf3;
+  }
+
+  .crm-menu {
+    background: #161b22;
+    color: #e6edf3;
+    border-color: #30363d;
+    box-shadow: 0 8px 24px rgba(1, 4, 9, 0.8);
+  }
+
+  .crm-menu-item:hover,
+  .crm-menu-item:focus-visible {
+    background: #21262d;
+  }
+
+  .crm-cmd {
+    color: #8b949e;
+    background: #21262d;
+  }
+}

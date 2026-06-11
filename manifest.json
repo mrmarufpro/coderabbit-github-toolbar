@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "CodeRabbit GitHub Toolbar",
+  "version": "1.0.0",
+  "description": "Adds a CodeRabbit button to the GitHub PR/issue comment toolbar to quickly mention @coderabbitai and insert common commands.",
+  "content_scripts": [
+    {
+      "matches": ["https://github.com/*"],
+      "js": ["content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    }
+  ]
+}
