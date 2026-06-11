@@ -36,27 +36,20 @@
     "svg.octicon-copilot",
   ].join(",");
 
-  // Every textarea is a candidate. The global navbar has no textarea, so anchoring
-  // here keeps the navbar Copilot button untouched without name guessing.
-  function findCommentTextareas() {
-    return [...document.querySelectorAll("textarea")];
-  }
+  // The global navbar Copilot button lives here — never decorate it.
+  const HEADER_SELECTOR = "header, [role='banner'], .AppHeader, nav";
 
-  // Lowest ancestor of the textarea that also holds the toolbar / Copilot button.
-  // Returns null when the textarea has no editor toolbar (e.g. plain inputs).
-  function getComposer(textarea) {
-    let node = textarea.parentElement;
-    for (let depth = 0; depth < 8 && node; depth++) {
-      if (
-        node.querySelector(COPILOT_SELECTOR) ||
-        node.querySelector("markdown-toolbar") ||
-        node.querySelector("[role='toolbar']")
-      ) {
-        return node;
-      }
-      node = node.parentElement;
-    }
-    return null;
+  // Copilot buttons that belong to a comment composer (not the global navbar).
+  function findCopilotButtons() {
+    const buttons = new Set();
+    document.querySelectorAll(COPILOT_SELECTOR).forEach((el) => {
+      const button = el.closest("button, a, [role='button']");
+      if (!button) return;
+      if (button.closest(HEADER_SELECTOR)) return; // skip navbar
+      if (!getTextareaFor(button)) return; // must sit in a real composer
+      buttons.add(button);
+    });
+    return [...buttons];
   }
 
   // Formatting buttons inside a toolbar, excluding the Write/Preview tabs and our own button.
@@ -203,27 +196,25 @@
   }
 
   function inject() {
-    findCommentTextareas().forEach((textarea) => {
-      const composer = getComposer(textarea);
-      if (!composer || composer.querySelector(`.${BTN_CLASS}`)) return;
+    // 1) New composer — sit right next to the Copilot button.
+    findCopilotButtons().forEach((copilot) => {
+      const parent = copilot.parentElement;
+      if (!parent || parent.querySelector(`:scope > .${BTN_CLASS}`)) return;
+      parent.insertBefore(createButton(copilot, copilot), copilot);
+    });
 
-      // Prefer sitting next to the Copilot button inside THIS composer.
-      const copilotEl = composer.querySelector(COPILOT_SELECTOR);
-      const copilot = copilotEl && copilotEl.closest("button, a, [role='button']");
-      if (copilot && copilot.parentElement && composer.contains(copilot)) {
-        copilot.parentElement.insertBefore(createButton(composer, copilot), copilot);
-        return;
-      }
-
-      // Classic markdown-toolbar / formatting cluster fallback.
-      const toolbar =
-        composer.querySelector("markdown-toolbar") || composer.querySelector("[role='toolbar']");
-      if (!toolbar) return;
+    // 2) Classic markdown-toolbar (older pages with no Copilot button).
+    document.querySelectorAll("markdown-toolbar").forEach((toolbar) => {
+      if (toolbar.closest(HEADER_SELECTOR)) return;
+      if (toolbar.querySelector(`.${BTN_CLASS}`)) return;
+      if (!getTextareaFor(toolbar)) return;
+      const composer = toolbar.closest("form") || toolbar.parentElement;
+      if (composer && composer.querySelector(COPILOT_SELECTOR)) return; // handled by step 1
       const anchor = formattingButtons(toolbar)[0];
       if (anchor && anchor.parentElement) {
-        anchor.parentElement.insertBefore(createButton(composer, anchor), anchor);
+        anchor.parentElement.insertBefore(createButton(toolbar, anchor), anchor);
       } else {
-        toolbar.insertBefore(createButton(composer, anchor), toolbar.firstChild);
+        toolbar.insertBefore(createButton(toolbar, anchor), toolbar.firstChild);
       }
     });
   }
