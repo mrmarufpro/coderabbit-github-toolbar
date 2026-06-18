@@ -39,7 +39,11 @@
   // The global navbar Copilot button lives here — never decorate it.
   const HEADER_SELECTOR = "header, [role='banner'], .AppHeader, nav";
 
-  // Copilot buttons that belong to a comment composer (not the global navbar).
+  // Copilot anchors that belong to a comment composer (not the global navbar, and
+  // not a Copilot mention in the conversation timeline). Copilot references in the
+  // timeline ("Copilot review requested…") are author links with no composer of
+  // their own, so the getTextareaFor check below — scoped to the enclosing comment
+  // form / timeline item — is what keeps the rabbit out of the thread.
   function findCopilotButtons() {
     const buttons = new Set();
     document.querySelectorAll(COPILOT_SELECTOR).forEach((el) => {
@@ -72,10 +76,21 @@
         if (el) return el;
       }
     }
+    // Scope to the enclosing comment form so we never bind to a textarea from a
+    // different composer elsewhere on the page (e.g. a Copilot reference in the timeline).
+    const form = toolbar.closest("form");
+    if (form) {
+      const ta = form.querySelector("textarea");
+      if (ta) return ta;
+    }
+    // Fallback climb for composers that aren't wrapped in a <form>. Stop at a
+    // .TimelineItem boundary: a Copilot mention in a timeline event has no textarea
+    // of its own, and climbing past it would wrongly bind to the page composer.
     let node = toolbar;
     for (let depth = 0; depth < 8 && node; depth++) {
       const ta = node.querySelector("textarea");
       if (ta) return ta;
+      if (node.matches && node.matches(".TimelineItem")) break;
       node = node.parentElement;
     }
     return null;
