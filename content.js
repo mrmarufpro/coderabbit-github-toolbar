@@ -36,24 +36,62 @@
     "svg.octicon-copilot",
   ].join(",");
 
-  // The global navbar Copilot button lives here — never decorate it.
+  // The global navbar lives here — never decorate it.
   const HEADER_SELECTOR = "header, [role='banner'], .AppHeader, nav";
 
-  // Copilot anchors that belong to a comment composer (not the global navbar, and
-  // not a Copilot mention in the conversation timeline). Copilot references in the
-  // timeline ("Copilot review requested…") are author links with no composer of
-  // their own, so the getTextareaFor check below — scoped to the enclosing comment
-  // form / timeline item — is what keeps the rabbit out of the thread.
-  function findCopilotButtons() {
-    const buttons = new Set();
-    document.querySelectorAll(COPILOT_SELECTOR).forEach((el) => {
-      const button = el.closest("button, a, [role='button']");
-      if (!button) return;
-      if (button.closest(HEADER_SELECTOR)) return; // skip navbar
-      if (!getTextareaFor(button)) return; // must sit in a real composer
-      buttons.add(button);
+  // Markdown formatting controls that exist inside a real comment editor toolbar.
+  // This is an allow-list anchor: we decorate a toolbar only if it owns these.
+  // The Copilot/action buttons on PR "Files changed" rows (issue #2) and the
+  // single-file blob/diff header bar — Code/Blame/Raw/Copy/Edit (issue #3) — sit
+  // in action bars with no formatting controls, so they never match. That's what
+  // keeps the rabbit out of the code-review UI.
+  //
+  // Unambiguous markers: the classic <md-*> custom elements live only inside a
+  // <markdown-toolbar>.
+  const MD_ELEMENTS =
+    "md-bold, md-italic, md-header, md-quote, md-code, md-link, " +
+    "md-unordered-list, md-ordered-list, md-task-list";
+
+  // Octicons used by the newer editor. These are intentionally the *unambiguous*
+  // ones — note octicon-code and octicon-link are excluded, as a blob header has
+  // a "code symbols" button and links appear all over the page. A toolbar must
+  // carry two or more of these to count, which a blob/file-change bar never does.
+  const FORMAT_OCTICONS = [
+    ".octicon-bold", ".octicon-italic", ".octicon-heading", ".octicon-quote",
+    ".octicon-list-unordered", ".octicon-list-ordered", ".octicon-tasklist",
+  ];
+
+  // All formatting markers, for locating candidate toolbars + an inject anchor.
+  const FORMAT_SELECTOR = MD_ELEMENTS + "," + FORMAT_OCTICONS.join(",");
+
+  // The toolbar element a formatting control lives in (innermost wins).
+  const TOOLBAR_SELECTOR =
+    "markdown-toolbar, [role='toolbar'], [data-testid*='toolbar' i], [class*='toolbar' i]";
+
+  // A toolbar is a comment composer only if it carries an <md-*> element or two
+  // or more distinct formatting octicons. One stray octicon-code/link won't do.
+  function isCommentToolbar(toolbar) {
+    if (toolbar.querySelector(MD_ELEMENTS)) return true;
+    let count = 0;
+    for (const sel of FORMAT_OCTICONS) {
+      if (toolbar.querySelector(sel) && ++count >= 2) return true;
+    }
+    return false;
+  }
+
+  // Comment composer toolbars only: derive each toolbar from its formatting
+  // controls so we land on the real markdown editor and nothing else.
+  function findCommentToolbars() {
+    const toolbars = new Set();
+    document.querySelectorAll(FORMAT_SELECTOR).forEach((fmt) => {
+      const toolbar = fmt.closest(TOOLBAR_SELECTOR) || fmt.closest("form");
+      if (!toolbar) return;
+      if (toolbar.closest(HEADER_SELECTOR)) return; // skip navbar
+      if (!isCommentToolbar(toolbar)) return; // real markdown editor, not an action bar
+      if (!getTextareaFor(toolbar)) return; // must own a comment textarea
+      toolbars.add(toolbar);
     });
-    return [...buttons];
+    return [...toolbars];
   }
 
   // Formatting buttons inside a toolbar, excluding the Write/Preview tabs and our own button.
@@ -211,25 +249,22 @@
   }
 
   function inject() {
-    // 1) New composer — sit right next to the Copilot button.
-    findCopilotButtons().forEach((copilot) => {
-      const parent = copilot.parentElement;
-      if (!parent || parent.querySelector(`:scope > .${BTN_CLASS}`)) return;
-      parent.insertBefore(createButton(copilot, copilot), copilot);
-    });
-
-    // 2) Classic markdown-toolbar (older pages with no Copilot button).
-    document.querySelectorAll("markdown-toolbar").forEach((toolbar) => {
-      if (toolbar.closest(HEADER_SELECTOR)) return;
+    findCommentToolbars().forEach((toolbar) => {
       if (toolbar.querySelector(`.${BTN_CLASS}`)) return;
-      if (!getTextareaFor(toolbar)) return;
-      const composer = toolbar.closest("form") || toolbar.parentElement;
-      if (composer && composer.querySelector(COPILOT_SELECTOR)) return; // handled by step 1
-      const anchor = formattingButtons(toolbar)[0];
+
+      // Sit next to the toolbar's Copilot button when there is one; otherwise
+      // next to the first formatting control so we always live in the toolbar.
+      const copilot = toolbar.querySelector(COPILOT_SELECTOR);
+      const copilotBtn = copilot && copilot.closest("button, a, [role='button']");
+      const fmt = toolbar.querySelector(FORMAT_SELECTOR);
+      const fmtBtn = fmt && fmt.closest("button, a, [role='button']");
+      const anchor = copilotBtn || fmtBtn || formattingButtons(toolbar)[0];
+
+      const button = createButton(toolbar, anchor);
       if (anchor && anchor.parentElement) {
-        anchor.parentElement.insertBefore(createButton(toolbar, anchor), anchor);
+        anchor.parentElement.insertBefore(button, anchor);
       } else {
-        toolbar.insertBefore(createButton(toolbar, anchor), toolbar.firstChild);
+        toolbar.insertBefore(button, toolbar.firstChild);
       }
     });
   }
@@ -265,4 +300,10 @@
   window.addEventListener("resize", closeMenu);
 
   schedule();
+
+  // Test-only hook. The flag is never set in the extension's isolated world, so
+  // this is a no-op in the browser; the test suite sets it before loading.
+  if (typeof globalThis !== "undefined" && globalThis.__CRM_TEST__) {
+    globalThis.__crm = { inject, findCommentToolbars, isCommentToolbar, getTextareaFor };
+  }
 })();
